@@ -220,6 +220,21 @@ export async function getAuthUser(req: IncomingMessage): Promise<AuthUser | null
   return row ? sanitizeUser(row) : null;
 }
 
+const ROLE_RANK: Record<UserRole, number> = {
+  user: 0,
+  contributor: 1,
+  admin: 2,
+};
+
+export function requireSameOriginIfCookieAuth(req: IncomingMessage, res: ServerResponse): boolean {
+  const cookies = parseCookies(req);
+  if (cookies.kt_session && !isSameOriginPost(req)) {
+    sendJson(res, 403, { error: 'Invalid origin for authenticated mutation request.' });
+    return false;
+  }
+  return true;
+}
+
 export function canPublishCommunitySub(user: AuthUser | null): boolean {
   return Boolean(user && (user.role === 'admin' || user.role === 'contributor'));
 }
@@ -249,9 +264,14 @@ export async function handleAuthRoutes(
 
   const secureFlag = isHttpsRequest(req) ? '; Secure' : '';
 
-  if (pathname === '/api/auth/oidc/login' && method === 'GET') {
+  if (pathname === '/api/auth/oidc/login' && (method === 'GET' || method === 'HEAD')) {
     if (!isOidcEnabled()) {
-      sendJson(res, 404, { error: 'OIDC chưa được cấu hình.' });
+      if (method === 'HEAD') {
+        res.statusCode = 404;
+        res.end();
+      } else {
+        sendJson(res, 404, { error: 'OIDC chưa được cấu hình.' });
+      }
       return true;
     }
     const reqUrl = getRequestUrl(req);
@@ -335,9 +355,13 @@ export async function handleAuthRoutes(
           [newId]
         );
       } else {
+        const effectiveRole: UserRole =
+          (ROLE_RANK[userRow.role] ?? 0) > (ROLE_RANK[claims.role] ?? 0)
+            ? userRow.role
+            : claims.role;
         await db.execute(
           `UPDATE ${usersTable} SET display_name = ?, role = ? WHERE id = ?`,
-          [claims.displayName, claims.role, userRow.id]
+          [claims.displayName, effectiveRole, userRow.id]
         );
       }
 
@@ -663,6 +687,7 @@ export async function handleAuthRoutes(
 
   const roleMatch = pathname.match(/^\/api\/admin\/users\/([1-9]\d*)\/role$/);
   if (roleMatch && method === 'PATCH') {
+    if (!requireSameOriginIfCookieAuth(req, res)) return true;
     const actor = await getAuthUser(req);
     if (!actor || actor.role !== 'admin') {
       sendJson(res, 403, { error: 'Chỉ Admin mới có quyền phân quyền tài khoản.' });

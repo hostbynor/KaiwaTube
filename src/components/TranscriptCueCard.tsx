@@ -138,7 +138,7 @@ export const TranscriptCueCard: React.FC<TranscriptCueCardProps> = React.memo(
                   </label>
                   <input
                     id={`cue-ja-${cue.id}`}
-                    lang="ja"
+                    lang={sourceLang}
                     type="text"
                     value={cue.ja}
                     onChange={(e) => onUpdateField(cueIdx, 'ja', e.target.value)}

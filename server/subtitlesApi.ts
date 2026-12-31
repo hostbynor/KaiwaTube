@@ -1,6 +1,6 @@
 import type { IncomingMessage, ServerResponse } from 'node:http';
 import { getDb, normalizeDbTimestamp } from './db.js';
-import { canPublishCommunitySub, getAuthUser } from './auth.js';
+import { canPublishCommunitySub, getAuthUser, requireSameOriginIfCookieAuth } from './auth.js';
 import { getRequestUrl, readJsonBody, sendJson } from './httpUtils.js';
 import {
   HttpError,
@@ -152,6 +152,7 @@ export async function handleSubtitleRoutes(
 
   // 2. Save personal subtitle for logged-in user (accessible to ALL logged-in accounts)
   if (pathname === '/api/subtitles/user' && method === 'POST') {
+    if (!requireSameOriginIfCookieAuth(req, res)) return true;
     const user = await getAuthUser(req);
     if (!user) {
       sendJson(res, 401, { error: 'Vui lòng đăng nhập để lưu phụ đề vào tài khoản cá nhân.' });
@@ -196,6 +197,7 @@ export async function handleSubtitleRoutes(
   // 3. Delete user's own personal subtitle
   const userDeleteMatch = pathname.match(/^\/api\/subtitles\/user\/([1-9]\d*)$/);
   if (userDeleteMatch && method === 'DELETE') {
+    if (!requireSameOriginIfCookieAuth(req, res)) return true;
     const user = await getAuthUser(req);
     if (!user) {
       sendJson(res, 401, { error: 'Chưa đăng nhập.' });
@@ -220,6 +222,7 @@ export async function handleSubtitleRoutes(
 
   // 4. Publish Community Subtitle (ADMIN & AUTHORIZED CONTRIBUTOR ONLY)
   if (pathname === '/api/subtitles/community' && method === 'POST') {
+    if (!requireSameOriginIfCookieAuth(req, res)) return true;
     const user = await getAuthUser(req);
     if (!user) {
       sendJson(res, 401, { error: 'Vui lòng đăng nhập trước.' });
@@ -265,6 +268,7 @@ export async function handleSubtitleRoutes(
   // 5. Update Community Subtitle (Admin or original Contributor author)
   const communityItemMatch = pathname.match(/^\/api\/subtitles\/community\/([1-9]\d*)$/);
   if (communityItemMatch && method === 'PUT') {
+    if (!requireSameOriginIfCookieAuth(req, res)) return true;
     const user = await getAuthUser(req);
     if (!user || !canPublishCommunitySub(user)) {
       sendJson(res, 403, { error: 'Bạn không có quyền chỉnh sửa phụ đề cộng đồng.' });
@@ -307,7 +311,7 @@ export async function handleSubtitleRoutes(
     }
 
     const updated = (await db.queryOne<Record<string, any>>(
-      `SELECT id, video_id, title, source_type, author_id, author_name, cues_json, cue_count, created_at, updated_at
+      `SELECT id, video_id, title, source_type, source_lang, target_lang, author_id, author_name, cues_json, cue_count, created_at, updated_at
        FROM ${communityTable} WHERE id = ?`,
       [id]
     )) as Record<string, any>;
@@ -318,6 +322,7 @@ export async function handleSubtitleRoutes(
 
   // 6. Delete Community Subtitle (Admin or original Contributor author)
   if (communityItemMatch && method === 'DELETE') {
+    if (!requireSameOriginIfCookieAuth(req, res)) return true;
     const user = await getAuthUser(req);
     if (!user || !canPublishCommunitySub(user)) {
       sendJson(res, 403, { error: 'Bạn không có quyền xóa phụ đề cộng đồng.' });
@@ -351,6 +356,7 @@ export async function handleSubtitleRoutes(
   // 7. Report Faulty Community Subtitle (Any logged-in user)
   const reportMatch = pathname.match(/^\/api\/subtitles\/community\/([1-9]\d*)\/report$/);
   if (reportMatch && method === 'POST') {
+    if (!requireSameOriginIfCookieAuth(req, res)) return true;
     const user = await getAuthUser(req);
     if (!user) {
       sendJson(res, 401, { error: 'Vui lòng đăng nhập để báo cáo lỗi phụ đề.' });

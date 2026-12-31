@@ -229,12 +229,15 @@ export function renderPopupCallbackHtml(opts: { ok: boolean; returnTo?: string; 
   try {
     if (window.opener && !window.opener.closed) {
       window.opener.postMessage(msg, window.location.origin);
-      window.close();
-      return;
     }
   } catch (e) {}
+  try {
+    window.close();
+  } catch (e) {}
   if (msg.type === 'hostbynor-sso-success') {
-    window.location.replace(fallback);
+    setTimeout(function () {
+      window.location.replace(fallback);
+    }, 350);
   }
 })();
 </script></body></html>`;

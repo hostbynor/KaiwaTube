@@ -1,6 +1,6 @@
 import type { IncomingMessage, ServerResponse } from 'node:http';
 import { getDb, normalizeDbTimestamp } from './db.js';
-import { getAuthUser } from './auth.js';
+import { getAuthUser, requireSameOriginIfCookieAuth } from './auth.js';
 import { getRequestUrl, readJsonBody, sendJson } from './httpUtils.js';
 import { isSafeHttpUrl, isValidItemId, sanitizeText } from './security.js';
 
@@ -73,6 +73,7 @@ export async function handleFavoriteRoutes(
   }
 
   if (method === 'POST') {
+    if (!requireSameOriginIfCookieAuth(req, res)) return true;
     const body = await readJsonBody(req, 32 * 1024);
     const itemType = String(body.itemType || '').trim();
     const itemId = String(body.itemId || '').trim();
@@ -121,6 +122,7 @@ export async function handleFavoriteRoutes(
   }
 
   if (method === 'DELETE') {
+    if (!requireSameOriginIfCookieAuth(req, res)) return true;
     const itemType = (url.searchParams.get('type') || '').trim();
     const itemId = (url.searchParams.get('id') || '').trim();
     if (!ALLOWED_FAVORITE_TYPES.has(itemType) || !isValidItemId(itemId)) {

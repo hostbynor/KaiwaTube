@@ -98,6 +98,7 @@ export const InteractiveJapaneseText: React.FC<InteractiveJapaneseTextProps> = R
     const [mnemonicError, setMnemonicError] = useState<string | null>(null);
 
     const instanceIdRef = useRef(`kt-popup-${Math.random().toString(36).slice(2, 10)}`);
+    const lookupSeqRef = useRef(0);
     const hoverTimerRef = useRef<any>(null);
     const leaveTimerRef = useRef<any>(null);
     const isPinnedRef = useRef(false);
@@ -118,6 +119,7 @@ export const InteractiveJapaneseText: React.FC<InteractiveJapaneseTextProps> = R
 
     const closePopup = useCallback(
       (shouldNotifyHover: boolean = true) => {
+        lookupSeqRef.current += 1;
         setIsPinned(false);
         isPinnedRef.current = false;
         setHoverData(null);
@@ -221,7 +223,9 @@ export const InteractiveJapaneseText: React.FC<InteractiveJapaneseTextProps> = R
       isPinnedRef.current = pin;
       notifyHover(true);
 
+      const seq = ++lookupSeqRef.current;
       const data = await lookupComprehensive(clean, sourceLang, targetLang);
+      if (seq !== lookupSeqRef.current) return;
       setLoadingToken(null);
       setHoverData(data);
     };
@@ -316,7 +320,7 @@ export const InteractiveJapaneseText: React.FC<InteractiveJapaneseTextProps> = R
     };
 
     return (
-      <span lang="ja" className={`inline relative ${className}`}>
+      <span lang={sourceLang} className={`inline relative ${className}`}>
         {tokens.map((token, idx) => {
           if (token.isPunct) {
             return (
@@ -594,7 +598,7 @@ export const InteractiveJapaneseText: React.FC<InteractiveJapaneseTextProps> = R
                             <div className="flex items-start gap-2.5">
                               <div className="min-w-10 min-h-10 px-1.5 py-0.5 rounded-[8px] bg-[var(--kanji-soft)] border border-[var(--kanji-underline)] flex flex-col items-center justify-center shrink-0 overflow-hidden">
                                 <span
-                                  lang="ja"
+                                  lang={sourceLang}
                                   className="kt-jp text-[18px] font-medium text-[var(--kanji)] leading-tight whitespace-nowrap"
                                 >
                                   {k.kanji}
@@ -618,12 +622,12 @@ export const InteractiveJapaneseText: React.FC<InteractiveJapaneseTextProps> = R
                                 </div>
                                 <div className="text-[11px] text-[var(--muted)] flex flex-wrap gap-2 mt-0.5">
                                   {k.on && (
-                                    <span lang="ja" className="kt-jp">
+                                    <span lang={sourceLang} className="kt-jp">
                                       <span className="font-sans font-medium text-[var(--text)]">On:</span> {k.on}
                                     </span>
                                   )}
                                   {k.kun && (
-                                    <span lang="ja" className="kt-jp">
+                                    <span lang={sourceLang} className="kt-jp">
                                       <span className="font-sans font-medium text-[var(--text)]">Kun:</span> {k.kun}
                                     </span>
                                   )}

@@ -79,6 +79,7 @@ export const AnalysisTabPanel: React.FC<AnalysisTabPanelProps> = ({
 }) => {
   const [collapsedKanji, setCollapsedKanji] = useState<Record<string, boolean>>({});
   const [similarMap, setSimilarMap] = useState<Record<number, SimilarStructureSuggestion[]>>({});
+  const [similarErrorMap, setSimilarErrorMap] = useState<Record<number, string | null>>({});
   const [similarLoadingIdx, setSimilarLoadingIdx] = useState<number | null>(null);
   const langCopy = ANALYSIS_COPY_BY_LANG[sourceLang] || ANALYSIS_COPY_BY_LANG.ja;
 
@@ -88,6 +89,7 @@ export const AnalysisTabPanel: React.FC<AnalysisTabPanelProps> = ({
       return;
     }
     setSimilarLoadingIdx(idx);
+    setSimilarErrorMap((prev) => ({ ...prev, [idx]: null }));
     try {
       const res = await suggestSimilarStructuresWithGemini(
         apiKey,
@@ -101,8 +103,11 @@ export const AnalysisTabPanel: React.FC<AnalysisTabPanelProps> = ({
         geminiModel
       );
       setSimilarMap((prev) => ({ ...prev, [idx]: res.suggestions }));
-    } catch {
-      // ignore silently in panel
+    } catch (err: any) {
+      setSimilarErrorMap((prev) => ({
+        ...prev,
+        [idx]: err?.message || 'Không thể gợi ý cấu trúc tương tự lúc này.',
+      }));
     } finally {
       setSimilarLoadingIdx(null);
     }
@@ -225,7 +230,7 @@ export const AnalysisTabPanel: React.FC<AnalysisTabPanelProps> = ({
                     className="p-3.5 rounded-[12px] bg-[var(--surface)] border border-[var(--border)] space-y-2"
                   >
                     <div className="flex items-center justify-between gap-2 flex-wrap">
-                      <span lang="ja" className="kt-jp text-[16px] font-medium text-[var(--text)]">
+                      <span lang={sourceLang} className="kt-jp text-[16px] font-medium text-[var(--text)]">
                         {conj.surface}
                       </span>
                       <span className="kt-badge kt-badge--grammar">{conj.formName}</span>
@@ -234,7 +239,7 @@ export const AnalysisTabPanel: React.FC<AnalysisTabPanelProps> = ({
                     <div className="text-[12px] text-[var(--text)] flex items-center gap-2 flex-wrap">
                       <span className="text-[var(--muted)]">Từ gốc:</span>
                       <span
-                        lang="ja"
+                        lang={sourceLang}
                         className="kt-jp font-medium px-2 py-0.5 rounded-[6px] bg-[var(--surface-raised)]"
                       >
                         {conj.baseForm}
@@ -275,7 +280,7 @@ export const AnalysisTabPanel: React.FC<AnalysisTabPanelProps> = ({
                     className="p-3.5 rounded-[12px] bg-[var(--surface)] border border-[var(--border)] space-y-2"
                   >
                     <div className="flex items-center justify-between gap-2 flex-wrap">
-                      <span lang="ja" className="kt-jp text-[15px] font-medium text-[var(--text)]">
+                      <span lang={sourceLang} className="kt-jp text-[15px] font-medium text-[var(--text)]">
                         {g.pattern}
                       </span>
                       {g.jlpt && <span className="kt-badge kt-badge--grammar font-mono">{g.jlpt}</span>}
@@ -345,6 +350,13 @@ export const AnalysisTabPanel: React.FC<AnalysisTabPanelProps> = ({
                         Cấu trúc tương tự
                       </button>
                     </div>
+
+                    {similarErrorMap[i] && (
+                      <div className="kt-notice kt-notice--danger text-[12px] py-1.5 px-2.5 flex items-center gap-1.5" role="alert">
+                        <AlertCircle className="w-3.5 h-3.5 shrink-0" strokeWidth={1.5} />
+                        <span>{similarErrorMap[i]}</span>
+                      </div>
+                    )}
 
                     {similarMap[i] && similarMap[i].length > 0 && (
                       <div className="pt-2 border-t border-[var(--border)] space-y-1.5">
@@ -424,7 +436,7 @@ export const AnalysisTabPanel: React.FC<AnalysisTabPanelProps> = ({
                       >
                         <div className="min-w-12 min-h-12 max-w-[96px] px-2 py-1 rounded-[10px] bg-[var(--kanji-soft)] border border-[var(--kanji-underline)] flex flex-col items-center justify-center shrink-0 overflow-hidden">
                           <span
-                            lang="ja"
+                            lang={sourceLang}
                             className={`kt-jp ${glyphClass} font-medium leading-tight whitespace-nowrap text-[var(--kanji)]`}
                           >
                             {kanjiText}
@@ -453,7 +465,7 @@ export const AnalysisTabPanel: React.FC<AnalysisTabPanelProps> = ({
                           <div className="text-[13px] text-[var(--text-secondary)] mt-0.5">{k.meaning}</div>
                           <div className="text-[12px] text-[var(--muted)] flex flex-wrap gap-3 mt-1">
                             {(Array.isArray(k.onyomi) ? k.onyomi.length > 0 : Boolean(k.onyomi)) && (
-                              <span lang="ja" className="kt-jp">
+                              <span lang={sourceLang} className="kt-jp">
                                 <span className="font-sans font-medium text-[var(--text)]">On:</span>{' '}
                                 {Array.isArray(k.onyomi) ? k.onyomi.join(', ') : k.onyomi}
                               </span>
@@ -461,7 +473,7 @@ export const AnalysisTabPanel: React.FC<AnalysisTabPanelProps> = ({
                             {(Array.isArray(k.kunyomi)
                               ? k.kunyomi.length > 0
                               : Boolean(k.kunyomi)) && (
-                              <span lang="ja" className="kt-jp">
+                              <span lang={sourceLang} className="kt-jp">
                                 <span className="font-sans font-medium text-[var(--text)]">Kun:</span>{' '}
                                 {Array.isArray(k.kunyomi) ? k.kunyomi.join(', ') : k.kunyomi}
                               </span>
@@ -499,7 +511,7 @@ export const AnalysisTabPanel: React.FC<AnalysisTabPanelProps> = ({
                                   key={ri}
                                   className="px-2.5 py-1 rounded-[8px] bg-[var(--bg)] border border-[var(--border)] flex items-center gap-1.5 text-[12px]"
                                 >
-                                  <span lang="ja" className="kt-jp text-[14px] font-medium text-[var(--kanji)]">
+                                  <span lang={sourceLang} className="kt-jp text-[14px] font-medium text-[var(--kanji)]">
                                     {r.radical}
                                   </span>
                                   <span className="text-[var(--text)] font-medium">{r.name}</span>
@@ -530,11 +542,13 @@ export const AnalysisTabPanel: React.FC<AnalysisTabPanelProps> = ({
                     className="p-2.5 rounded-[10px] bg-[var(--surface)] border border-[var(--border)] text-left space-y-1"
                   >
                     <div className="text-[11px] text-[var(--muted)] font-mono">{tok.reading}</div>
-                    <div lang="ja" className="kt-jp text-[14px] font-medium text-[var(--text)]">
+                    <div lang={sourceLang} className="kt-jp text-[14px] font-medium text-[var(--text)]">
                       <InteractiveJapaneseText
                         text={tok.surface}
                         apiKey={apiKey}
                         geminiModel={geminiModel}
+                        sourceLang={sourceLang}
+                        targetLang={targetLang}
                       />
                     </div>
                     <div className="text-[11px] text-[var(--muted)]">{tok.pos}</div>

@@ -10,7 +10,7 @@ import {
 } from 'youtube-transcript';
 import yts from 'yt-search';
 import { pinyin } from 'pinyin-pro';
-import { canPublishCommunitySub, getAuthUser } from './auth.js';
+import { canPublishCommunitySub, getAuthUser, requireSameOriginIfCookieAuth } from './auth.js';
 import { getDatabaseUrl, getDb } from './db.js';
 import { getRequestUrl, readJsonBody, sendJson } from './httpUtils.js';
 import {
@@ -1668,6 +1668,7 @@ export async function handleMediaRoutes(
   }
 
   if (pathname === '/api/kanji-mnemonic' && method === 'POST') {
+    if (!requireSameOriginIfCookieAuth(req, res)) return true;
     const user = await getAuthUser(req);
     if (!user) {
       sendJson(res, 401, { error: 'Vui lòng đăng nhập để đóng góp bộ nhớ Kanji.' });

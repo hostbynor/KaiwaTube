@@ -1,9 +1,10 @@
 import React, { useState } from 'react';
-import { ArrowLeft, Heart, Trash2 } from 'lucide-react';
+import { ArrowLeft, Heart, Loader2, Trash2 } from 'lucide-react';
 import { FavoriteItem, FavoriteItemType, User } from '../types';
 
 interface FavoritesViewProps {
   currentUser: User | null;
+  authStatus?: 'checking' | 'authenticated' | 'unauthenticated';
   favorites: FavoriteItem[];
   onOpenFavorite: (item: FavoriteItem) => void;
   onDeleteFavorite: (itemType: FavoriteItemType, itemId: string) => void;
@@ -13,6 +14,7 @@ interface FavoritesViewProps {
 
 export const FavoritesView: React.FC<FavoritesViewProps> = ({
   currentUser,
+  authStatus = 'unauthenticated',
   favorites,
   onOpenFavorite,
   onDeleteFavorite,
@@ -48,7 +50,14 @@ export const FavoritesView: React.FC<FavoritesViewProps> = ({
           </button>
         </div>
 
-        {!currentUser ? (
+        {authStatus === 'checking' ? (
+          <div className="kt-empty py-12">
+            <Loader2 className="w-6 h-6 animate-spin text-[var(--muted)]" strokeWidth={1.5} />
+            <p className="m-0 text-[13px] text-[var(--muted)]" role="status">
+              Đang kiểm tra phiên đăng nhập…
+            </p>
+          </div>
+        ) : !currentUser ? (
           <div className="kt-empty py-12">
             <Heart className="w-6 h-6 text-[var(--muted)]" strokeWidth={1.5} />
             <h2 className="m-0 text-[16px] font-medium text-[var(--text)]">
