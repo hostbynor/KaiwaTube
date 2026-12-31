@@ -553,6 +553,12 @@ export function App() {
           setAuthStatus('unauthenticated');
           setFavorites([]);
           setPersonalTracks([]);
+          setStudyItems([]);
+          setStudyReviewDates([]);
+          try {
+            localStorage.removeItem('kaiwatube_study_items_v1');
+            localStorage.removeItem('kaiwatube_study_reviews_v1');
+          } catch {}
         }
       });
     };
@@ -1547,6 +1553,8 @@ export function App() {
         videoId,
         title,
         sourceType,
+        sourceLang: effectiveSourceLang,
+        targetLang,
         cues,
       });
       await refreshSavedTracks(videoId);
@@ -2199,6 +2207,7 @@ export function App() {
           ) : appMode === 'favorites' ? (
             <FavoritesView
               currentUser={currentUser}
+              authStatus={authStatus}
               favorites={favorites}
               onOpenFavorite={(fav) => {
                 if (fav.itemType === 'anime') {
@@ -2401,7 +2410,7 @@ export function App() {
                   ) : activeCue ? (
                     <div className="space-y-2">
                       <div
-                        lang="ja"
+                        lang={effectiveSourceLang}
                         className="kt-jp text-[21px] sm:text-[23px] font-medium text-[var(--text)]"
                       >
                         <InteractiveJapaneseText
@@ -2674,6 +2683,8 @@ export function App() {
                         videoId,
                         title,
                         sourceType,
+                        sourceLang: effectiveSourceLang,
+                        targetLang,
                         cues,
                       });
                       await refreshSavedTracks(videoId);
@@ -2913,6 +2924,12 @@ export function App() {
           setAuthStatus('unauthenticated');
           setFavorites([]);
           setPersonalTracks([]);
+          setStudyItems([]);
+          setStudyReviewDates([]);
+          try {
+            localStorage.removeItem('kaiwatube_study_items_v1');
+            localStorage.removeItem('kaiwatube_study_reviews_v1');
+          } catch {}
           showToast('Đã đăng xuất.');
           void logoutAccount();
         }}

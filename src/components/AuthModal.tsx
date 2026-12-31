@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { X, UserCheck, ShieldCheck, KeyRound, Loader2, AlertCircle } from 'lucide-react';
 import { User } from '../types';
 import {
@@ -33,10 +33,17 @@ export const AuthModal: React.FC<AuthModalProps> = ({
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [authMode, setAuthMode] = useState<'loading' | 'oidc' | 'local'>('loading');
+  const handledRef = useRef(false);
+  const popupPollRef = useRef<number | null>(null);
+  const onAuthSuccessRef = useRef(onAuthSuccess);
+  const onCloseRef = useRef(onClose);
+  onAuthSuccessRef.current = onAuthSuccess;
+  onCloseRef.current = onClose;
 
   useEffect(() => {
     if (!isOpen) return;
     let active = true;
+    handledRef.current = false;
     setError(null);
     setAuthMode('loading');
     void fetchAuthConfig().then((cfg) => {
@@ -44,6 +51,10 @@ export const AuthModal: React.FC<AuthModalProps> = ({
     });
     return () => {
       active = false;
+      if (popupPollRef.current !== null) {
+        window.clearInterval(popupPollRef.current);
+        popupPollRef.current = null;
+      }
     };
   }, [isOpen]);
 
@@ -54,19 +65,32 @@ export const AuthModal: React.FC<AuthModalProps> = ({
     const handleSsoPayload = async (data: any) => {
       if (!active || !data || typeof data !== 'object') return;
       if (data.type === 'hostbynor-sso-error') {
+        if (handledRef.current) return;
+        handledRef.current = true;
+        if (popupPollRef.current !== null) {
+          window.clearInterval(popupPollRef.current);
+          popupPollRef.current = null;
+        }
         setLoading(false);
         setError(String(data.error || 'Đăng nhập SSO thất bại.'));
         return;
       }
       if (data.type !== 'hostbynor-sso-success') return;
+      if (handledRef.current) return;
+      handledRef.current = true;
+      if (popupPollRef.current !== null) {
+        window.clearInterval(popupPollRef.current);
+        popupPollRef.current = null;
+      }
       setLoading(true);
       const user = await fetchCurrentUser();
       if (!active) return;
       setLoading(false);
       if (user) {
-        onAuthSuccess(user);
-        onClose();
+        onAuthSuccessRef.current(user);
+        onCloseRef.current();
       } else {
+        handledRef.current = false;
         setError('Không thể tải phiên đăng nhập. Vui lòng thử lại.');
       }
     };
@@ -94,10 +118,15 @@ export const AuthModal: React.FC<AuthModalProps> = ({
       window.removeEventListener('message', onMessage);
       bc?.close();
     };
-  }, [isOpen, authMode, onAuthSuccess, onClose]);
+  }, [isOpen, authMode]);
 
   const handleOidcPopupLogin = () => {
     setError(null);
+    handledRef.current = false;
+    if (popupPollRef.current !== null) {
+      window.clearInterval(popupPollRef.current);
+      popupPollRef.current = null;
+    }
     const returnTo = encodeURIComponent(window.location.pathname + window.location.search);
     const url = `/api/auth/oidc/login?popup=1&returnTo=${returnTo}`;
     const w = 480;
@@ -111,7 +140,30 @@ export const AuthModal: React.FC<AuthModalProps> = ({
     );
     if (!popup) {
       window.location.assign(`/api/auth/oidc/login?returnTo=${returnTo}`);
+      return;
     }
+    popupPollRef.current = window.setInterval(() => {
+      if (handledRef.current) {
+        if (popupPollRef.current !== null) {
+          window.clearInterval(popupPollRef.current);
+          popupPollRef.current = null;
+        }
+        return;
+      }
+      if (popup.closed) {
+        if (popupPollRef.current !== null) {
+          window.clearInterval(popupPollRef.current);
+          popupPollRef.current = null;
+        }
+        void fetchCurrentUser().then((user) => {
+          if (user && !handledRef.current) {
+            handledRef.current = true;
+            onAuthSuccessRef.current(user);
+            onCloseRef.current();
+          }
+        });
+      }
+    }, 500);
   };
 
   if (!isOpen) return null;
@@ -185,7 +237,11 @@ export const AuthModal: React.FC<AuthModalProps> = ({
               id="auth-modal-title"
               className="m-0 text-[16px] font-medium text-[var(--text)] truncate"
             >
-              {currentUser ? 'Tài khoản & Phân quyền' : 'Đăng nhập / Đăng ký'}
+              {currentUser
+                ? 'Tài khoản & Phân quyền'
+                : authMode === 'oidc'
+                ? 'Đăng nhập HostByNor SSO'
+                : 'Đăng nhập / Đăng ký'}
             </h2>
           </div>
           <button

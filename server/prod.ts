@@ -218,7 +218,7 @@ export function createProdServer(options: ProdServerOptions = {}): http.Server {
   // Match cloud edge proxy idle keep-alive timeouts (>60s) to avoid 502 reset races
   server.keepAliveTimeout = 65_000;
   server.headersTimeout = 66_000;
-  server.requestTimeout = 30_000;
+  server.requestTimeout = 90_000;
   return server;
 }
 

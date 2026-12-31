@@ -64,10 +64,11 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
     if (isOpen) {
       setApiKey(initialApiKey);
       setGeminiModel(resolveActiveGeminiModel(initialModel));
+      setAiContextTranslate(initialContextTranslate);
       setModelError(null);
       setShowApiKey(false);
     }
-  }, [isOpen, initialApiKey, initialModel]);
+  }, [isOpen, initialApiKey, initialModel, initialContextTranslate]);
 
   if (!isOpen) return null;
 

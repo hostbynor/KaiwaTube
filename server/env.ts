@@ -28,7 +28,11 @@ function parseDotEnvFile(filePath: string): Record<string, string> {
   return out;
 }
 
+let envLoaded = false;
+
 export function loadEnv(): Record<string, string> {
+  if (envLoaded) return {};
+  envLoaded = true;
   const base = parseDotEnvFile(path.join(PROJECT_ROOT, '.env'));
   const local = parseDotEnvFile(path.join(PROJECT_ROOT, '.env.local'));
   const merged = { ...base, ...local };

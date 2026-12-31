@@ -1,6 +1,6 @@
 import type { IncomingMessage, ServerResponse } from 'node:http';
 import { getDb, normalizeDbTimestamp } from './db.js';
-import { getAuthUser } from './auth.js';
+import { getAuthUser, requireSameOriginIfCookieAuth } from './auth.js';
 import { getRequestUrl, readJsonBody, sendJson } from './httpUtils.js';
 import {
   SlidingWindowRateLimiter,
@@ -181,6 +181,7 @@ export async function handleStudyRoutes(
 
   // 2. POST /api/study-items (create/upsert 1 study item)
   if (pathname === '/api/study-items' && method === 'POST') {
+    if (!requireSameOriginIfCookieAuth(req, res)) return true;
     if (!enforceRateLimit(studyWriteLimiter, `study:${clientIp}:${user.id}`, res)) return true;
     const body = await readJsonBody(req, 64 * 1024);
     const v = validateStudyPayload(body);
@@ -228,6 +229,7 @@ export async function handleStudyRoutes(
 
   // 3. POST /api/study-items/sync (merge guest localStorage items onto account)
   if (pathname === '/api/study-items/sync' && method === 'POST') {
+    if (!requireSameOriginIfCookieAuth(req, res)) return true;
     if (!enforceRateLimit(studyWriteLimiter, `study:${clientIp}:${user.id}`, res)) return true;
     const body = await readJsonBody<{ items?: unknown[] }>(req, 1024 * 1024);
     const rawItems = Array.isArray(body.items) ? body.items.slice(0, 300) : [];
@@ -271,6 +273,7 @@ export async function handleStudyRoutes(
   // 4. PATCH /api/study-items/:id (update note/meaning or record FSRS review)
   const itemMatch = pathname.match(/^\/api\/study-items\/([1-9]\d*)$/);
   if (itemMatch && method === 'PATCH') {
+    if (!requireSameOriginIfCookieAuth(req, res)) return true;
     const id = parsePositiveIntId(itemMatch[1]);
     if (!id) {
       sendJson(res, 400, { error: 'ID thẻ học không hợp lệ.' });
@@ -327,6 +330,7 @@ export async function handleStudyRoutes(
 
   // 5. DELETE /api/study-items/:id
   if (itemMatch && method === 'DELETE') {
+    if (!requireSameOriginIfCookieAuth(req, res)) return true;
     const id = parsePositiveIntId(itemMatch[1]);
     if (!id) {
       sendJson(res, 400, { error: 'ID thẻ học không hợp lệ.' });
